@@ -1,0 +1,14 @@
+.metadata/
+**/target/
+**/.settings/
+**/*.log
+**/bin/
+**/obj/
+*.iml
+.idea/
+*.class
+*.jar
+*.war
+*.ear
+*.db
+.DS_Store
