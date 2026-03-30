@@ -1,0 +1,28 @@
+package com.capg.smartcourier.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import com.capg.smartcourier.entity.User;
+import com.capg.smartcourier.service.AuthService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+@RestController
+@RequestMapping("/api/auth")
+@Tag(name = "Auth API", description = "Authentication APIs")
+public class AuthController {
+
+    @Operation(summary = "Register user")
+    @PostMapping("/register")
+    public User register(@RequestBody User user) {
+        return service.register(user);
+    }
+
+    @Operation(summary = "Login user and get JWT token")
+    @PostMapping("/login")
+    public String login(@RequestBody User user) {
+        return service.login(user);
+    }
+}

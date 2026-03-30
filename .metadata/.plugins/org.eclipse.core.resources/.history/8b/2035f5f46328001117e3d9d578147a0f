@@ -1,0 +1,62 @@
+package com.capg.smartcourier.service;
+
+import com.capg.smartcourier.entity.Delivery;
+import com.capg.smartcourier.repository.DeliveryRepository;
+import com.capg.smartcourier.exception.ResourceNotFoundException;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class DeliveryService {
+
+    @Autowired
+    private DeliveryRepository repo;
+
+    // CREATE
+    public Delivery createDelivery(Delivery delivery) {
+
+        // 🔗 Set relationships properly
+        if (delivery.getParcel() != null) {
+            delivery.getParcel().setDelivery(delivery);
+        }
+
+        if (delivery.getAddresses() != null) {
+            delivery.getAddresses().forEach(addr -> addr.setDelivery(delivery));
+        }
+
+        return repo.save(delivery);
+    }
+
+    // GET ALL
+    public List<Delivery> getAllDeliveries() {
+
+        List<Delivery> list = repo.findAll();
+
+        if (list.isEmpty()) {
+            throw new ResourceNotFoundException("No deliveries found");
+        }
+
+        return list;
+    }
+
+    // GET BY ID
+    public Delivery getDeliveryById(Long id) {
+
+        return repo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Delivery not found with id: " + id));
+    }
+
+    // UPDATE (IMPORTANT for admin-service 🔥)
+    public Delivery updateDelivery(Long id, String status) {
+
+        Delivery delivery = repo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Delivery not found with id: " + id));
+
+        delivery.setStatus(status);
+
+        return repo.save(delivery);
+    }
+}

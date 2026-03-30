@@ -1,12 +1,14 @@
 package com.capg.smartcourier.service;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.capg.smartcourier.entity.Delivery;
+import com.capg.smartcourier.event.TrackingEvent;
+import com.capg.smartcourier.exception.ResourceNotFoundException;
+import com.capg.smartcourier.messaging.MessageProducer;
 import com.capg.smartcourier.repository.DeliveryRepository;
 
 @Service
@@ -14,32 +16,14 @@ public class DeliveryService {
 
     @Autowired
     private DeliveryRepository repo;
-    
-    public Delivery updateDelivery(Long id, Map<String, String> body) {
 
-        Delivery delivery = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Delivery not found"));
+    @Autowired
+    private MessageProducer producer;
 
-        // Update fields (only if present)
-        if (body.containsKey("status")) {
-            delivery.setStatus(body.get("status"));
-        }
-
-        if (body.containsKey("serviceType")) {
-            delivery.setServiceType(body.get("serviceType"));
-        }
-
-        if (body.containsKey("totalAmount")) {
-            delivery.setTotalAmount(Double.parseDouble(body.get("totalAmount")));
-        }
-
-        return repo.save(delivery);
-    }
-
+    // ✅ CREATE DELIVERY + SEND EVENT
     public Delivery createDelivery(Delivery delivery) {
 
-        // 🔥 IMPORTANT: Set relationships manually
-
+        // 🔗 Set relationships properly
         if (delivery.getParcel() != null) {
             delivery.getParcel().setDelivery(delivery);
         }
@@ -48,10 +32,58 @@ public class DeliveryService {
             delivery.getAddresses().forEach(addr -> addr.setDelivery(delivery));
         }
 
-        return repo.save(delivery);
+        // ✅ Set default status if not provided
+        if (delivery.getStatus() == null) {
+            delivery.setStatus("CREATED");
+        }
+
+        // 💾 Save delivery
+        Delivery saved = repo.save(delivery);
+
+        // 📤 Send message (SAFE check)
+        if (producer != null) {
+            TrackingEvent event = new TrackingEvent(
+                    saved.getTrackingNumber(),
+                    "CREATED",
+                    "Warehouse",
+                    "Order created"
+            );
+
+            producer.sendTrackingEvent(event);
+        }
+
+        return saved;
     }
 
+    // ✅ GET ALL
     public List<Delivery> getAllDeliveries() {
-        return repo.findAll();
+
+        List<Delivery> list = repo.findAll();
+
+        if (list.isEmpty()) {
+            throw new ResourceNotFoundException("No deliveries found");
+        }
+
+        return list;
+    }
+
+    // ✅ GET BY ID
+    public Delivery getDeliveryById(Long id) {
+
+        return repo.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Delivery not found with id: " + id));
+    }
+
+    // ✅ UPDATE DELIVERY
+    public Delivery updateDelivery(Long id, String status) {
+
+        Delivery delivery = repo.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Delivery not found with id: " + id));
+
+        delivery.setStatus(status);
+
+        return repo.save(delivery);
     }
 }

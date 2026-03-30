@@ -1,11 +1,27 @@
 server:
-  port: 0
+  port: 8084
 
 spring:
   application:
     name: admin-service
 
 eureka:
+  instance:
+    preferIpAddress: false
+    hostname: admin-service
+    port: 8084
+    nonSecurePort: 8084
+    nonSecurePortEnabled: true
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui
+    url: /v3/api-docs
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha

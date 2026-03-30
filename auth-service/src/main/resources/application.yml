@@ -1,5 +1,5 @@
 server:
-  port: 0
+  port: 8081
 
 spring:
   application:
@@ -17,6 +17,12 @@ spring:
     database-platform: org.hibernate.dialect.MySQL8Dialect
 
 eureka:
+  instance:
+    preferIpAddress: false
+    hostname: auth-service
+    port: 8081
+    nonSecurePort: 8081
+    nonSecurePortEnabled: true
   client:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
@@ -24,3 +30,13 @@ eureka:
 jwt:
   secret: smartcouriersecretkeysmartcouriersecretkey
   expiration: 3600000
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /v3/api-docs
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha

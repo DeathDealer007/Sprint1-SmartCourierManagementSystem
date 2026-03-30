@@ -1,6 +1,5 @@
 services:
 
-  # 🔹 MySQL (Auto create multiple DBs)
   mysql:
     image: mariadb:10.11
     container_name: mysql
@@ -12,8 +11,18 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 Eureka Server
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - micro-net # ✅ ADD
+
   eureka-server:
     build: ./eureka-server
     container_name: eureka-server
@@ -21,8 +30,9 @@ services:
       - "8761:8761"
     depends_on:
       - mysql
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 API Gateway
   api-gateway:
     build: ./api-gateway
     container_name: api-gateway
@@ -30,11 +40,20 @@ services:
       - "8090:8090"
     depends_on:
       - eureka-server
+    environment:
+      SERVER_PORT: 8090
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      SPRING_ZIPKIN_BASE_URL: http://zipkin:9411
+      SPRING_ZIPKIN_ENABLED: "true"
+      SPRING_SLEUTH_SAMPLER_PROBABILITY: 1.0
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 Auth Service
   auth-service:
     build: ./auth-service
     container_name: auth-service
+    ports:
+      - "8081:8081"
     depends_on:
       - mysql
       - eureka-server
@@ -42,37 +61,108 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      SPRING_ZIPKIN_BASE_URL: http://zipkin:9411
+      SPRING_ZIPKIN_ENABLED: "true"
+      SPRING_SLEUTH_SAMPLER_PROBABILITY: 1.0
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 Delivery Service
   delivery-service:
     build: ./delivery-service
     container_name: delivery-service
+    ports:
+      - "8082:8082"
     depends_on:
       - mysql
       - eureka-server
+      - rabbitmq
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/delivery_db
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_ZIPKIN_BASE_URL: http://zipkin:9411
+      SPRING_ZIPKIN_ENABLED: "true"
+      SPRING_SLEUTH_SAMPLER_PROBABILITY: 1.0
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 Tracking Service
   tracking-service:
     build: ./tracking-service
     container_name: tracking-service
+    ports:
+      - "8083:8083"
     depends_on:
       - mysql
       - eureka-server
+      - rabbitmq
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/tracking_db
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_ZIPKIN_BASE_URL: http://zipkin:9411
+      SPRING_ZIPKIN_ENABLED: "true"
+      SPRING_SLEUTH_SAMPLER_PROBABILITY: 1.0
+    networks:
+      - micro-net # ✅ ADD
 
-  # 🔹 Admin Service
   admin-service:
     build: ./admin-service
     container_name: admin-service
+    ports:
+      - "8084:8084"
     depends_on:
+      - mysql
       - eureka-server
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/admin_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_ZIPKIN_BASE_URL: http://zipkin:9411
+      SPRING_ZIPKIN_ENABLED: "true"
+      SPRING_SLEUTH_SAMPLER_PROBABILITY: 1.0
+    networks:
+      - micro-net # ✅ ADD
+
+  zipkin:
+    image: openzipkin/zipkin:2.23.2
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+    networks:
+      - micro-net
+
+  sonarqube-db:
+    image: postgres:15
+    container_name: sonarqube-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - sonarqube_db_data:/var/lib/postgresql/data
+    networks:
+      - micro-net
+
+  sonarqube:
+    image: sonarqube:10.1-community
+    container_name: sonarqube
+    depends_on:
+      - sonarqube-db
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      sonar.search.javaAdditionalOpts: "-Xms512m -Xmx512m"
+    networks:
+      - micro-net
 
 volumes:
   mysql_data:
+  sonarqube_db_data:
+
+networks:
+  micro-net: # ✅ ADD THIS BLOCK

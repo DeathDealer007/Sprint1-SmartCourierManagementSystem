@@ -1,0 +1,5 @@
+package com.capg.smartcourier.event;
+
+public class TrackingEvent {
+
+}

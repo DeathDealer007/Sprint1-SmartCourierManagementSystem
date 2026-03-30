@@ -1,0 +1,143 @@
+# SmartCourierSystem Documentation
+
+This document provides testing details for Postman and Swagger, RabbitMQ configuration, and the overall application workflow.
+
+---
+
+## Application Workflow
+
+1.  **Authentication**:
+    *   User registers via `auth-service`.
+    *   User logs in to receive a JWT token.
+2.  **Delivery Creation**:
+    *   The user/system creates a delivery in `delivery-service`.
+    *   `delivery-service` saves the delivery and **immediately publishes a [TrackingEvent](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/delivery-service/src/main/java/com/capg/smartcourier/messaging/MessageProducer.java#20-27)** to RabbitMQ.
+3.  **Real-time Tracking**:
+    *   `tracking-service` listens to the RabbitMQ queue.
+    *   It picks up the event and creates an initial tracking record in its own database.
+4.  **Admin Management**:
+    *   Admins use `admin-service` (acting as a facade/orchestrator) to:
+        *   View all deliveries.
+        *   Update delivery status (which propagates to `delivery-service`).
+        *   View specialized tracking logs.
+
+---
+
+## Endpoint Testing (Postman & Swagger)
+
+### Beginner Guide to Postman
+
+If you are new to Postman, follow these simple steps to test the application:
+
+1.  **Open Postman**: Launch the Postman application on your computer.
+2.  **Create a New Request**: Click the **"+"** button or **"New"** to start a fresh request.
+3.  **Select Method**: Choose the correct type from the dropdown (e.g., **POST** for creating data, **GET** for reading data).
+4.  **Enter URL**: Paste the URL for the service you want to test (e.g., `http://localhost:8081/api/auth/register`).
+5.  **Set the Body (for POST/PUT)**:
+    *   Click on the **Body** tab below the URL.
+    *   Select the **raw** radio button.
+    *   Choose **JSON** from the dropdown on the far right.
+    *   Paste the example JSON data provided below.
+6.  **Click Send**: Hit the blue **Send** button and look at the bottom section for the response!
+
+---
+
+### Auth Service testing
+*   **Base URL**: `http://localhost:8081`
+*   **Swagger UI**: `http://localhost:8081/swagger-ui.html`
+*   **Endpoints**:
+    *   `POST /api/auth/register`: Register a new user.
+        ```json
+        {
+          "username": "user123",
+          "password": "password",
+          "email": "user@example.com",
+          "role": "USER"
+        }
+        ```
+        ```
+    *   **What happens?**: This saves the user to the database so they can log in later.
+
+    *   **POST /api/auth/login**: Login and get JWT token.
+        *   **URL**: `http://localhost:8081/api/auth/login`
+        *   **Example Body**:
+        ```json
+        {
+          "username": "user123",
+          "password": "password"
+        }
+        ```
+    *   **What happens?**: If details are correct, you will get a "Login Success" message or a token.
+
+---
+
+### Delivery Service testing
+*   **Base URL**: `http://localhost:8082`
+*   **Endpoints**:
+        ```
+    *   **What happens?**: This creates a new delivery AND automatically sends a message to RabbitMQ to start tracking!
+
+    *   **GET /api/deliveries**: View all deliveries.
+        *   **URL**: `http://localhost:8082/api/deliveries`
+        *   **Method**: **GET**
+        *   **Body**: None (Leave it empty)
+
+    *   **GET /api/deliveries/{id}**: View one specific delivery.
+        *   **URL**: `http://localhost:8082/api/deliveries/1` (Replace `1` with an actual ID)
+
+    *   **PUT /api/deliveries/{id}**: Change the status.
+        *   **URL**: `http://localhost:8082/api/deliveries/1`
+        *   **Method**: **PUT**
+        *   **Example Body**:
+        ```json
+        { "status": "SHIPPED" }
+        ```
+
+---
+
+### Tracking Service testing
+*   **Base URL**: `http://localhost:8083`
+*   **Endpoints**:
+    *   `GET /api/tracking/{trackingNumber}`: Get full tracking history for a parcel.
+    *   `POST /api/tracking`: Manually add tracking info (usually handled by RabbitMQ).
+
+### Admin Service
+*   **Base URL**: `http://localhost:8084`
+    *   **GET /api/admin/deliveries**: Admin view of everything.
+        *   **URL**: `http://localhost:8084/api/admin/deliveries`
+        *   **Method**: **GET**
+
+    *   **PUT /api/admin/delivery/{id}**: Admin updates a delivery.
+        *   **URL**: `http://localhost:8084/api/admin/delivery/1`
+        *   **Method**: **PUT**
+        *   **Example Body**:
+        ```json
+        { "status": "DELIVERED" }
+        ```
+
+---
+
+## RabbitMQ Configuration
+
+The system uses RabbitMQ for asynchronous synchronization between `delivery-service` and `tracking-service`.
+
+*   **Exchange**: `tracking.exchange` (Direct)
+*   **Queue**: `tracking.queue`
+*   **Routing Key**: `tracking.routingKey`
+*   **Message Format**: JSON ([TrackingEvent](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/delivery-service/src/main/java/com/capg/smartcourier/messaging/MessageProducer.java#20-27) object)
+*   **Flow**:
+    1.  [DeliveryService](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/delivery-service/src/main/java/com/capg/smartcourier/service/DeliveryService.java#14-90) (Producer) -> `tracking.exchange` -> `tracking.routingKey` -> `tracking.queue`.
+    2.  [MessageConsumer](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/tracking-service/src/main/java/com/capg/smartcourier/messaging/MessageConsumer.java#11-31) in [TrackingService](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/tracking-service/src/main/java/com/capg/smartcourier/service/TrackingService.java#12-37) (Listener) -> picks up from `tracking.queue` -> saves to [Tracking](file:///c:/CAPG_TRAINING/Sprint-project/SmartCourierSystem2/tracking-service/src/main/java/com/capg/smartcourier/service/TrackingService.java#23-36) DB.
+
+---
+
+## Important Notes
+
+> [!NOTE]
+> All microservices are registered with **Eureka Discovery Server** (`http://localhost:8761`).
+
+> [!TIP]
+> Use the **API Gateway** (`http://localhost:8090`) to route requests to appropriate services without needing individual ports.
+
+- **MariaDB (MySQL)**: Running on port `3307` (mapped from 3306).
+- **RabbitMQ Management UI**: accessible at `http://localhost:15672` (Credentials: `guest`/`guest`).

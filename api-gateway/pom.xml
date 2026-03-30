@@ -42,6 +42,13 @@
     <!-- ✅ Dependencies -->
     <dependencies>
 
+        <!-- 🔹 Swagger / OpenAPI (for WebFlux Gateway) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+            <version>2.5.0</version>
+        </dependency>
+
         <!-- 🔹 API Gateway -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
